@@ -1,0 +1,785 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Mainerjr Bank — Fixed Demo (Loans + Better Betting)</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+:root{
+  --primary:#1a56db; --accent:#7c3aed; --bg:#f8fafc; --card:#fff; --text:#111827;
+  --success:#10b981; --danger:#ef4444;
+}
+body.dark{ --bg:#0f172a; --card:#111827; --text:#f1f5f9; }
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,system-ui,Segoe UI,Arial; background:var(--bg); color:var(--text); min-height:100vh; padding-bottom:90px; transition:.2s}
+header{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:var(--card);box-shadow:0 2px 8px rgba(0,0,0,.06);position:sticky;top:0;z-index:30}
+.logo{display:flex;gap:10px;align-items:center;cursor:pointer}
+.badge{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,var(--primary),var(--accent));display:flex;align-items:center;justify-content:center;color:#fff}
+.logo h1{font-size:1rem;margin:0;font-weight:700;background:linear-gradient(135deg,var(--primary),var(--accent));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.icons{display:flex;gap:8px;align-items:center}
+.icon-btn{width:40px;height:40px;border-radius:10px;border:none;background:transparent;cursor:pointer;color:var(--text);display:flex;align-items:center;justify-content:center}
+main{max-width:980px;margin:18px auto;padding:0 14px}
+.page{display:none;animation:fade .18s ease}
+.page.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:14px;box-shadow:0 6px 18px rgba(2,6,23,0.04);border:1px solid rgba(0,0,0,0.03)}
+.balance{background:linear-gradient(135deg,var(--primary),#1e3a8a);color:#fff;padding:16px;border-radius:12px}
+.balance h3{margin:0;font-size:13px;opacity:.9}
+.balance h2{margin:8px 0;font-size:26px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+.act{flex:1 1 22%;min-width:90px;background:var(--card);padding:12px;border-radius:12px;text-align:center;cursor:pointer;border:1px solid rgba(0,0,0,0.04)}
+.act i{font-size:18px;color:var(--primary);display:block;margin-bottom:8px}
+.section-title{display:flex;justify-content:space-between;align-items:center;margin:10px 0 8px}
+.tx{display:flex;justify-content:space-between;align-items:center;padding:10px;border-radius:10px;border:1px solid rgba(0,0,0,0.03);margin-bottom:10px;background:var(--card)}
+.tx .left{display:flex;gap:12px;align-items:center}
+.icon{width:44px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center}
+.amount.cred{color:var(--success)} .amount.deb{color:var(--danger)}
+.bottom-nav{position:fixed;left:0;right:0;bottom:0;height:70px;background:var(--card);display:flex;justify-content:space-around;align-items:center;box-shadow:0 -6px 20px rgba(0,0,0,0.06)}
+.nav-item{flex:1;text-align:center;color:#6b7280;cursor:pointer;font-size:13px}
+.nav-item.active{color:var(--primary);font-weight:600}
+.form-group{margin-bottom:12px}
+label{display:block;font-size:13px;margin-bottom:6px}
+input,select{width:100%;padding:10px;border-radius:10px;border:1px solid #d1d5db;background:transparent;color:var(--text)}
+.btn{display:inline-block;padding:10px 14px;border-radius:10px;border:none;background:var(--primary);color:#fff;cursor:pointer}
+.overlay{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,0.45);display:none;z-index:60}
+.overlay.show{display:block}
+.popup{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--card);padding:18px;border-radius:14px;z-index:70;display:none;min-width:260px;text-align:center}
+.popup.show{display:block}
+.small{font-size:13px;color:#6b7280}
+.login-wrap{max-width:420px;margin:22px auto}
+.chart-wrap{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.stat-card{background:var(--card);border-radius:12px;padding:12px;text-align:center;border:1px solid rgba(0,0,0,0.03)}
+@media(max-width:720px){.chart-wrap{grid-template-columns:1fr}.act{flex:1 1 45%}}
+/* loan table */
+.loan-row{display:flex;justify-content:space-between;align-items:center;padding:10px;border-radius:10px;border:1px solid rgba(0,0,0,0.03);margin-bottom:8px}
+.receipt{background:#f9fafb;border-radius:10px;padding:8px;border:1px solid rgba(0,0,0,0.03)}
+</style>
+</head>
+<body>
+
+<div id="overlay" class="overlay"></div>
+<div id="popup" class="popup"><i class="fas fa-check-circle" style="font-size:36px;color:var(--success)"></i><h3 id="popupTitle">Success</h3><p id="popupMsg">Done</p></div>
+
+<header>
+  <div class="logo" id="logoBtn"><div class="badge"><i class="fas fa-university"></i></div><h1>Mainerjr Bank</h1></div>
+  <div class="icons">
+    <button id="themeBtn" class="icon-btn" title="Toggle theme"><i class="fas fa-moon"></i></button>
+    <button id="notifBtn" class="icon-btn" title="Notifications"><i class="fas fa-bell"></i></button>
+    <button id="authBtn" class="icon-btn" title="Login / Account"><i id="authIcon" class="fas fa-user"></i></button>
+  </div>
+</header>
+
+<main>
+  <!-- AUTH -->
+  <section id="auth" class="page">
+    <div class="login-wrap card">
+      <h2 style="margin-bottom:12px">Welcome — Mainerjr Demo</h2>
+      <div id="authView">
+        <div id="loginForm">
+          <div class="form-group"><label>Phone</label><input id="loginPhone" placeholder="08012345678"></div>
+          <div class="form-group"><label>Password</label><input id="loginPass" type="password" placeholder="demo"></div>
+          <div style="display:flex;gap:8px"><button class="btn" id="loginBtn">Login</button><button class="btn" id="showRegister" style="background:#6b7280">Register</button></div>
+          <p class="small" style="margin-top:10px">Demo: use seeded numbers (see register) or create one.</p>
+        </div>
+        <div id="registerForm" style="display:none">
+          <div class="form-group"><label>Name</label><input id="regName"></div>
+          <div class="form-group"><label>Phone</label><input id="regPhone"></div>
+          <div class="form-group"><label>Password</label><input id="regPass" type="password"></div>
+          <div style="display:flex;gap:8px"><button class="btn" id="doRegister">Create</button><button class="btn" id="showLogin" style="background:#6b7280">Back</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- HOME -->
+  <section id="home" class="page active">
+    <div class="card balance">
+      <h3>Available Balance</h3>
+      <h2 id="balanceDisplay">?0.00</h2>
+      <div class="flex small" style="margin-top:8px">
+        <div>Acct: <strong id="acctNum">—</strong></div>
+        <div style="margin-left:auto"><i id="eyeToggle" class="fas fa-eye" style="cursor:pointer"></i></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title"><strong>Quick Actions</strong><span class="small">Tap an action</span></div>
+      <div class="actions">
+        <div class="act" data-page="send"><i class="fas fa-paper-plane"></i><div>Send</div></div>
+        <div class="act" data-page="receive"><i class="fas fa-download"></i><div>Receive</div></div>
+        <div class="act" data-page="topup"><i class="fas fa-plus-circle"></i><div>Top Up</div></div>
+        <div class="act" data-page="transfer"><i class="fas fa-exchange-alt"></i><div>Transfer</div></div>
+        <div class="act" data-page="paybills"><i class="fas fa-file-invoice"></i><div>Pay Bills</div></div>
+        <div class="act" data-page="airtime"><i class="fas fa-mobile-alt"></i><div>Airtime</div></div>
+        <div class="act" data-page="betting"><i class="fas fa-dice"></i><div>Betting</div></div>
+        <div class="act" data-page="loan"><i class="fas fa-hand-holding-usd"></i><div>Loan</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title"><strong>Recent Transactions</strong><a class="see-all small" id="seeAllTx">See All</a></div>
+      <div id="txList"></div>
+    </div>
+  </section>
+
+  <!-- Send -->
+  <section id="send" class="page card">
+    <div class="back-btn" data-page="home" style="margin-bottom:12px;cursor:pointer"><i class="fas fa-arrow-left"></i> Back</div>
+    <h3>Send (to registered)</h3>
+    <div class="form-group"><label>Recipient Phone</label><input id="send_phone" placeholder="080..."></div>
+    <div class="form-group"><label>Amount (?)</label><input id="send_amount" type="number"></div>
+    <div class="form-group"><label>Note</label><input id="send_note"></div>
+    <div style="display:flex;gap:8px"><button class="btn" id="sendBtn">Send</button><button class="btn" style="background:#6b7280" id="cancelSend">Cancel</button></div>
+  </section>
+
+  <!-- RECEIVE -->
+  <section id="receive" class="page card">
+    <div class="back-btn" data-page="home" style="margin-bottom:12px;cursor:pointer"><i class="fas fa-arrow-left"></i> Back</div>
+    <h3>Your Account</h3>
+    <div class="card" style="background:linear-gradient(135deg,#059669,#047857);color:#fff">
+      <div style="font-size:13px">Account number</div>
+      <div style="font-weight:700;font-size:20px" id="myAcct">—</div>
+      <div class="small" style="margin-top:8px">Share this number to receive money</div>
+    </div>
+  </section>
+
+  <!-- TOPUP -->
+  <section id="topup" class="page card">
+    <div class="back-btn" data-page="home" style="margin-bottom:12px;cursor:pointer"><i class="fas fa-arrow-left"></i> Back</div>
+    <h3>Top Up</h3>
+    <div class="form-group"><label>Amount (?)</label><input id="topup_amount" type="number"></div>
+    <div style="display:flex;gap:8px"><button class="btn" id="topupBtn">Top Up</button><button class="btn" style="background:#6b7280" id="cancelTopup">Cancel</button></div>
+  </section>
+
+  <!-- TRANSFER -->
+  <section id="transfer" class="page card">
+    <div class="back-btn" data-page="home" style="margin-bottom:12px;cursor:pointer"><i class="fas fa-arrow-left"></i> Back</div>
+    <h3>Transfer (registered)</h3>
+    <div class="form-group"><label>To phone</label><input id="transfer_phone"></div>
+    <div class="form-group"><label>Amount (?)</label><input id="transfer_amount" type="number"></div>
+    <div style="display:flex;gap:8px"><button class="btn" id="transferBtn">Transfer</button><button class="btn" style="background:#6b7280" id="cancelTransfer">Cancel</button></div>
+  </section>
+
+  <!-- PAYBILLS -->
+  <section id="paybills" class="page card">
+    <div class="back-btn" data-page="home" style="margin-bottom:12px;cursor:pointer"><i class="fas fa-arrow-left"></i> Back</div>
+    <h3>Pay Bills</h3>
+    <div class="form-group"><label>Provider</label><select id="bill_provider"><option>Electricity</option><option>Water</option><option>Cable TV</option></select></div>
+    <div class="form-group"><label>Amount (?)</label><input id="bill_amount" type="number"></div>
+    <div style="display:flex;gap:8px"><button class="btn" id="paybillBtn">Pay</button><button class="btn" style="background:#6b7280" id="cancelBill">Cancel</button></div>
+  </section>
+
+  <!-- AIRTIME -->
+  <section id="airtime" class="page card">
+    <div class="back-btn" data-page="home" style="margin-bottom:12px;cursor:pointer"><i class="fas fa-arrow-left"></i> Back</div>
+    <h3>Buy Airtime</h3>
+    <div class="form-group"><label>Phone</label><input id="air_phone"></div>
+    <div class="form-group"><label>Amount (?)</label><input id="air_amount" type="number"></div>
+    <div style="display:flex;gap:8px"><button class="btn" id="airBtn">Buy</button><button class="btn" style="background:#6b7280" id="cancelAir">Cancel</button></div>
+  </section>
+
+  <!-- BETTING -->
+  <section id="betting" class="page card">
+    <div class="back-btn" data-page="home" style="margin-bottom:12px;cursor:pointer"><i class="fas fa-arrow-left"></i> Back</div>
+    <h3>Place a Bet (demo)</h3>
+    <div class="form-group"><label>Event</label><select id="bet_event">
+      <option value='{"name":"Match A","outcomes":[{"name":"Team 1","odds":1.8},{"name":"Draw","odds":3.5},{"name":"Team 2","odds":4.5}]}'>Match A — Team1/Draw/Team2</option>
+      <option value='{"name":"Match B","outcomes":[{"name":"Home","odds":1.6},{"name":"Away","odds":2.2}]}'>Match B — Home/Away</option>
+    </select></div>
+    <div class="form-group"><label>Choose outcome</label><select id="bet_outcome"></select></div>
+    <div class="form-group"><label>Stake (?)</label><input id="bet_amount" type="number"></div>
+    <div style="display:flex;gap:8px"><button class="btn" id="betBtn">Place Bet</button><button class="btn" style="background:#6b7280" id="cancelBet">Cancel</button></div>
+    <p class="small" style="margin-top:8px">Bet settlement is instant in this demo. Odds determine payout.</p>
+  </section>
+
+  <!-- LOAN -->
+  <section id="loan" class="page card">
+    <div class="back-btn" data-page="home" style="margin-bottom:12px;cursor:pointer"><i class="fas fa-arrow-left"></i> Back</div>
+    <h3>Request Loan</h3>
+    <div class="form-group"><label>Amount (?)</label><input id="loan_amount" type="number"></div>
+    <div class="form-group"><label>Term (months)</label><select id="loan_term"><option>1</option><option>3</option><option>6</option><option>12</option></select></div>
+    <div class="form-group"><label>APR (%)</label><input id="loan_apr" type="number" value="12"></div>
+    <div style="display:flex;gap:8px"><button class="btn" id="loanBtn">Request Loan</button><button class="btn" style="background:#6b7280" id="cancelLoan">Cancel</button></div>
+    <div class="section-title" style="margin-top:16px"><strong>Your Loans</strong><span class="small"></span></div>
+    <div id="loanList"></div>
+  </section>
+
+  <!-- STATS -->
+  <section id="stats" class="page card">
+    <div class="back-btn" data-page="home" style="margin-bottom:12px;cursor:pointer"><i class="fas fa-arrow-left"></i> Back</div>
+    <h3>Statistics</h3>
+    <div class="chart-wrap">
+      <div class="stat-card">
+        <div class="small">Income vs Expenses</div>
+        <canvas id="pieChart"></canvas>
+      </div>
+      <div class="stat-card">
+        <div class="small">Balance Trend</div>
+        <canvas id="lineChart"></canvas>
+      </div>
+    </div>
+  </section>
+
+  <!-- HISTORY -->
+  <section id="history" class="page card">
+    <div class="back-btn" data-page="home" style="margin-bottom:12px;cursor:pointer"><i class="fas fa-arrow-left"></i> Back</div>
+    <h3>History & Receipts</h3>
+    <div id="fullTxList"></div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="settings" class="page card">
+    <div class="back-btn" data-page="home" style="margin-bottom:12px;cursor:pointer"><i class="fas fa-arrow-left"></i> Back</div>
+    <h3>Settings</h3>
+    <div style="display:grid;gap:8px">
+      <button class="btn" id="logoutBtn" style="background:#ef4444">Log out</button>
+      <button class="btn" id="switchBtn" style="background:#6b7280">Switch Account</button>
+      <button class="btn" id="deleteBtn" style="background:#d946ef">Delete Account</button>
+      <div class="small">Accounts stored locally in this browser (demo).</div>
+    </div>
+  </section>
+</main>
+
+<nav class="bottom-nav">
+  <div class="nav-item active" data-page="home"><i class="fas fa-home"></i><div>Home</div></div>
+  <div class="nav-item" data-page="stats"><i class="fas fa-chart-pie"></i><div>Stats</div></div>
+  <div class="nav-item" data-page="history"><i class="fas fa-history"></i><div>History</div></div>
+  <div class="nav-item" data-page="settings"><i class="fas fa-cog"></i><div>Settings</div></div>
+</nav>
+
+<script>
+/* ---------- Storage keys ---------- */
+const LS_USERS = 'mj_users_v2';
+const LS_CURRENT = 'mj_current_v2';
+
+/* ---------- Helper utils ---------- */
+function getUsers(){ return JSON.parse(localStorage.getItem(LS_USERS) || '[]'); }
+function saveUsers(u){ localStorage.setItem(LS_USERS, JSON.stringify(u)); }
+function setCurrent(phone){ localStorage.setItem(LS_CURRENT, phone); }
+function getCurrent(){ return localStorage.getItem(LS_CURRENT); }
+function findUser(phone){ return getUsers().find(x => x.phone === phone); }
+function updateUser(u){ const arr = getUsers().map(x => x.phone === u.phone ? u : x); saveUsers(arr); if(getCurrent() === u.phone) setCurrent(u.phone); }
+function isLoggedIn(){ return !!getCurrent() && !!findUser(getCurrent()); }
+function formatMoney(n){ return '?' + Number(n).toLocaleString(); }
+function now(){ return new Date().toLocaleString(); }
+function idNow(){ return Date.now() + Math.floor(Math.random()*999); }
+
+/* ---------- Seed demo users ---------- */
+function seed(){
+  if(!localStorage.getItem(LS_USERS)){
+    const users = [
+      { phone:'08000000001', name:'Demo User', pass:'demo', balance:245500, tx:[], loans:[], bets:[] },
+      { phone:'08000000002', name:'Ali', pass:'1234', balance:50000, tx:[], loans:[], bets:[] },
+      { phone:'08000000003', name:'Zainab', pass:'pass', balance:75000, tx:[], loans:[], bets:[] }
+    ];
+    saveUsers(users);
+  }
+}
+seed();
+
+/* ---------- DOM ---------- */
+const pages = document.querySelectorAll('.page');
+const navItems = document.querySelectorAll('.nav-item');
+const acts = document.querySelectorAll('.act');
+const backBtns = document.querySelectorAll('.back-btn');
+const overlay = document.getElementById('overlay');
+const popup = document.getElementById('popup');
+const popupTitle = document.getElementById('popupTitle');
+const popupMsg = document.getElementById('popupMsg');
+const balanceDisplay = document.getElementById('balanceDisplay');
+const acctNum = document.getElementById('acctNum');
+const myAcct = document.getElementById('myAcct');
+const txList = document.getElementById('txList');
+const fullTxList = document.getElementById('fullTxList');
+const loanList = document.getElementById('loanList');
+const logoBtn = document.getElementById('logoBtn');
+const authBtn = document.getElementById('authBtn');
+const authIcon = document.getElementById('authIcon');
+const themeBtn = document.getElementById('themeBtn');
+
+/* auth dom */
+const loginBtn = document.getElementById('loginBtn');
+const loginPhone = document.getElementById('loginPhone');
+const loginPass = document.getElementById('loginPass');
+const showRegister = document.getElementById('showRegister');
+const registerForm = document.getElementById('registerForm');
+const loginForm = document.getElementById('loginForm');
+const showLogin = document.getElementById('showLogin');
+const doRegister = document.getElementById('doRegister');
+const regName = document.getElementById('regName');
+const regPhone = document.getElementById('regPhone');
+const regPass = document.getElementById('regPass');
+
+/* forms */
+const sendBtn = document.getElementById('sendBtn');
+const cancelSend = document.getElementById('cancelSend');
+const topupBtn = document.getElementById('topupBtn');
+const cancelTopup = document.getElementById('cancelTopup');
+const transferBtn = document.getElementById('transferBtn');
+const cancelTransfer = document.getElementById('cancelTransfer');
+const paybillBtn = document.getElementById('paybillBtn');
+const cancelBill = document.getElementById('cancelBill');
+const airBtn = document.getElementById('airBtn');
+const cancelAir = document.getElementById('cancelAir');
+const betBtn = document.getElementById('betBtn');
+const cancelBet = document.getElementById('cancelBet');
+const loanBtn = document.getElementById('loanBtn');
+const cancelLoan = document.getElementById('cancelLoan');
+const logoutBtn = document.getElementById('logoutBtn');
+const switchBtn = document.getElementById('switchBtn');
+const deleteBtn = document.getElementById('deleteBtn');
+const seeAllTx = document.getElementById('seeAllTx');
+
+const pieCanvas = document.getElementById('pieChart');
+const lineCanvas = document.getElementById('lineChart');
+let pieChart, lineChart;
+
+/* ---------- Page navigation & event wiring ---------- */
+function showPage(id){
+  pages.forEach(p => p.classList.remove('active'));
+  const el = document.getElementById(id);
+  if(!el) return;
+  el.classList.add('active');
+  navItems.forEach(n => n.classList.remove('active'));
+  const navMatch = document.querySelector(`.nav-item[data-page="${id}"]`);
+  if(navMatch) navMatch.classList.add('active');
+  // redraw charts on stats
+  if(id === 'stats') drawCharts();
+  refreshUI();
+}
+navItems.forEach(n => n.addEventListener('click', e => {
+  const target = n.dataset.page;
+  if(!isLoggedIn()) showPage('auth'); else showPage(target);
+}));
+acts.forEach(a => a.addEventListener('click', () => {
+  if(!isLoggedIn()){ showPage('auth'); return; }
+  showPage(a.dataset.page);
+}));
+backBtns.forEach(b => b.addEventListener('click', () => {
+  const to = b.dataset.page;
+  if(!isLoggedIn()) showPage('auth'); else showPage(to);
+}));
+logoBtn.addEventListener('click', ()=> { if(isLoggedIn()) showPage('home'); else showPage('auth'); });
+
+/* auth flow */
+showRegister.addEventListener('click', ()=>{ loginForm.style.display='none'; registerForm.style.display='block'; });
+showLogin.addEventListener('click', ()=>{ registerForm.style.display='none'; loginForm.style.display='block'; });
+
+doRegister.addEventListener('click', ()=>{
+  const name = (regName.value || 'User').trim();
+  const phone = (regPhone.value || '').trim();
+  const pass = regPass.value || '1234';
+  if(!phone){ alert('Enter phone'); return; }
+  if(findUser(phone)){ alert('Phone already registered'); return; }
+  const u = { phone, name, pass, balance:0, tx:[], loans:[], bets:[] };
+  const arr = getUsers(); arr.push(u); saveUsers(arr);
+  setCurrent(phone);
+  regName.value=''; regPhone.value=''; regPass.value='';
+  showPopup('Account created','Welcome, ' + name);
+  showPage('home');
+});
+loginBtn.addEventListener('click', ()=>{
+  const phone = (loginPhone.value||'').trim(); const pass = loginPass.value||'';
+  const u = findUser(phone);
+  if(!u){ alert('Account not found'); return; }
+  if(u.pass !== pass){ alert('Wrong password'); return; }
+  setCurrent(phone);
+  loginPhone.value=''; loginPass.value='';
+  showPopup('Logged in','Welcome back, ' + u.name);
+  showPage('home');
+});
+
+/* logout/switch/delete */
+logoutBtn.addEventListener('click', ()=>{
+  localStorage.removeItem(LS_CURRENT);
+  showPopup('Logged out','You have been logged out');
+  setTimeout(()=> showPage('auth'), 500);
+});
+switchBtn.addEventListener('click', ()=> showPage('auth'));
+deleteBtn.addEventListener('click', ()=>{
+  if(!isLoggedIn()) return;
+  if(!confirm('Delete this account permanently (local only)?')) return;
+  const phone = getCurrent();
+  const arr = getUsers().filter(u=>u.phone!==phone);
+  saveUsers(arr);
+  localStorage.removeItem(LS_CURRENT);
+  showPopup('Deleted','Account removed locally');
+  setTimeout(()=> showPage('auth'),400);
+});
+
+/* theme toggle */
+themeBtn.addEventListener('click', ()=>{
+  document.body.classList.toggle('dark');
+  themeBtn.innerHTML = document.body.classList.contains('dark') ? '<i class="fas fa-sun"></i>' : '<i class="fas fa-moon"></i>';
+  if(document.getElementById('stats').classList.contains('active')) drawCharts();
+});
+
+/* ---------- UI refresh functions ---------- */
+function getCurrentUser(){ const phone = getCurrent(); return phone ? findUser(phone) : null; }
+
+function refreshUI(){
+  // if not logged in show auth
+  if(!isLoggedIn()){ showPage('auth'); authIcon.className='fas fa-user'; return; }
+  const u = getCurrentUser();
+  balanceDisplay.textContent = formatMoney(u.balance);
+  acctNum.textContent = u.phone;
+  myAcct.textContent = u.phone;
+  authIcon.className = 'fas fa-user-check';
+  // recent tx
+  txList.innerHTML = '';
+  const last = (u.tx||[]).slice().reverse().slice(0,6);
+  if(last.length===0) txList.innerHTML = '<div class="small">No transactions yet</div>';
+  last.forEach(t=>{
+    const left = `<div class="left"><div class="icon" style="background:${t.typeColor||'#eee'};color:var(--text)"><i class="${t.icon||'fas fa-money-bill-wave'}"></i></div><div><div style="font-weight:600">${t.title}</div><div class="small">${t.time}</div></div></div>`;
+    const right = `<div class="amount ${t.direction==='in'?'cred':'deb'}">${t.direction==='in'?'+':'-'}${Number(t.amount).toLocaleString()}</div>`;
+    const d = document.createElement('div'); d.className='tx'; d.innerHTML = left + right; txList.appendChild(d);
+  });
+  // full tx list
+  fullTxList.innerHTML = '';
+  (u.tx||[]).slice().reverse().forEach(t=>{
+    const row = document.createElement('div'); row.className='tx';
+    const left = `<div class="left"><div class="icon" style="background:${t.typeColor||'#eee'};color:var(--text)"><i class="${t.icon||'fas fa-money-bill-wave'}"></i></div><div><div style="font-weight:600">${t.title}</div><div class="small">${t.time} ${t.note? ' • '+t.note : ''}</div></div></div>`;
+    const right = `<div class="amount ${t.direction==='in'?'cred':'deb'}">${t.direction==='in'?'+':'-'}${Number(t.amount).toLocaleString()}</div>`;
+    row.innerHTML = left + right;
+    // if receipt available (for bets) attach details
+    if(t.receiptId){ row.style.cursor='pointer'; row.addEventListener('click', ()=> showReceipt(t.receiptId)); }
+    fullTxList.appendChild(row);
+  });
+  // loans
+  loanList && (loanList.innerHTML = '');
+  (u.loans||[]).forEach(ln=>{
+    const div = document.createElement('div'); div.className='loan-row';
+    div.innerHTML = `<div><div style="font-weight:600">Loan #${ln.id}</div><div class="small">Principal: ?${Number(ln.principal).toLocaleString()} • APR:${ln.apr}% • Term:${ln.term}m</div></div>
+      <div style="text-align:right"><div class="small">Outstanding</div><div style="font-weight:700">?${Number(ln.outstanding).toLocaleString()}</div><div style="margin-top:8px"><button class="btn" onclick="repayLoan('${ln.id}')">Repay</button></div></div>`;
+    loanList.appendChild(div);
+  });
+}
+
+/* ---------- Popup ---------- */
+function showPopup(title,msg){
+  popupTitle.textContent = title; popupMsg.textContent = msg;
+  overlay.classList.add('show'); popup.classList.add('show');
+  setTimeout(()=>{ overlay.classList.remove('show'); popup.classList.remove('show'); }, 2000);
+}
+
+/* ---------- Transactions helper ---------- */
+function addTx(phone, tx){
+  const u = findUser(phone);
+  if(!u) return;
+  u.tx = u.tx || [];
+  u.tx.push(tx);
+  updateUser(u);
+}
+
+/* ---------- Core actions (wired) ---------- */
+document.getElementById('sendBtn').addEventListener('click', doSend);
+document.getElementById('topupBtn').addEventListener('click', doTopup);
+document.getElementById('transferBtn').addEventListener('click', doTransfer);
+document.getElementById('paybillBtn').addEventListener('click', doPaybill);
+document.getElementById('airBtn').addEventListener('click', doAirtime);
+document.getElementById('betBtn').addEventListener('click', doBetPlace);
+document.getElementById('loanBtn').addEventListener('click', doLoan);
+document.getElementById('cancelSend').addEventListener('click', ()=> showPage('home'));
+document.getElementById('cancelTopup').addEventListener('click', ()=> showPage('home'));
+document.getElementById('cancelTransfer').addEventListener('click', ()=> showPage('home'));
+document.getElementById('cancelBill').addEventListener('click', ()=> showPage('home'));
+document.getElementById('cancelAir').addEventListener('click', ()=> showPage('home'));
+document.getElementById('cancelBet').addEventListener('click', ()=> showPage('home'));
+document.getElementById('cancelLoan').addEventListener('click', ()=> showPage('home'));
+seeAllTx.addEventListener('click', ()=> showPage('history'));
+
+/* ---------- Implementations ---------- */
+
+function doSend(){
+  if(!isLoggedIn()) { showPage('auth'); return; }
+  const from = getCurrent();
+  const to = (document.getElementById('send_phone').value || '').trim();
+  const amt = Number(document.getElementById('send_amount').value || 0);
+  const note = document.getElementById('send_note').value || '';
+  if(!to || !amt || amt<=0){ alert('Enter valid recipient and amount'); return; }
+  if(to === from){ alert('Cannot send to self'); return; }
+  const recipient = findUser(to);
+  if(!recipient){ alert('Recipient not registered'); return; }
+  const sender = getCurrentUser();
+  if(sender.balance < amt){ alert('Insufficient funds'); return; }
+  // perform transfer
+  sender.balance -= amt; recipient.balance += amt;
+  const tNow = now();
+  addTx(sender.phone, { id:idNow(), title:`Sent to ${to}`, amount:amt, time:tNow, direction:'out', type:'send', icon:'fas fa-paper-plane', typeColor:'#fde68a', note });
+  addTx(recipient.phone, { id:idNow(), title:`Received from ${from}`, amount:amt, time:tNow, direction:'in', type:'receive', icon:'fas fa-download', typeColor:'#bbf7d0', note });
+  updateUser(sender); updateUser(recipient);
+  document.getElementById('send_phone').value=''; document.getElementById('send_amount').value=''; document.getElementById('send_note').value='';
+  showPopup('Sent','?'+amt.toLocaleString()+' sent to '+to);
+  showPage('home');
+  refreshUI();
+}
+
+function doTopup(){
+  if(!isLoggedIn()) return showPage('auth');
+  const amt = Number(document.getElementById('topup_amount').value||0);
+  if(!amt || amt<=0){ alert('Enter amount'); return; }
+  const u = getCurrentUser();
+  u.balance += amt;
+  addTx(u.phone, { id:idNow(), title:'Top Up', amount:amt, time:now(), direction:'in', type:'topup', icon:'fas fa-plus-circle', typeColor:'#bbf7d0' });
+  updateUser(u);
+  document.getElementById('topup_amount').value='';
+  showPopup('Top up','?'+amt.toLocaleString()+' added');
+  showPage('home'); refreshUI();
+}
+
+function doTransfer(){
+  if(!isLoggedIn()) return showPage('auth');
+  const to = (document.getElementById('transfer_phone').value||'').trim();
+  const amt = Number(document.getElementById('transfer_amount').value||0);
+  if(!to || !amt){ alert('Enter details'); return; }
+  const rec = findUser(to);
+  if(!rec){ alert('Recipient not registered'); return; }
+  const u = getCurrentUser();
+  if(u.balance < amt){ alert('Insufficient funds'); return; }
+  u.balance -= amt; rec.balance += amt;
+  const tNow = now();
+  addTx(u.phone, { id:idNow(), title:`Transfer to ${to}`, amount:amt, time:tNow, direction:'out', type:'transfer', icon:'fas fa-exchange-alt', typeColor:'#fde68a' });
+  addTx(rec.phone, { id:idNow(), title:`Transfer from ${u.phone}`, amount:amt, time:tNow, direction:'in', type:'transfer', icon:'fas fa-exchange-alt', typeColor:'#bbf7d0' });
+  updateUser(u); updateUser(rec);
+  document.getElementById('transfer_phone').value=''; document.getElementById('transfer_amount').value='';
+  showPopup('Transferred','?'+amt.toLocaleString()+' sent');
+  showPage('home'); refreshUI();
+}
+
+function doPaybill(){
+  if(!isLoggedIn()) return showPage('auth');
+  const prov = document.getElementById('bill_provider').value;
+  const amt = Number(document.getElementById('bill_amount').value||0);
+  if(!amt || amt<=0){ alert('Enter amount'); return; }
+  const u = getCurrentUser();
+  if(u.balance < amt) return alert('Insufficient funds');
+  u.balance -= amt;
+  addTx(u.phone, { id:idNow(), title:`Bill: ${prov}`, amount:amt, time:now(), direction:'out', type:'bill', icon:'fas fa-file-invoice', typeColor:'#fde68a' });
+  updateUser(u);
+  document.getElementById('bill_amount').value='';
+  showPopup('Bill Paid',prov+' ?'+amt.toLocaleString());
+  showPage('home'); refreshUI();
+}
+
+function doAirtime(){
+  if(!isLoggedIn()) return showPage('auth');
+  const phone = (document.getElementById('air_phone').value||'').trim();
+  const amt = Number(document.getElementById('air_amount').value||0);
+  if(!phone || !amt){ alert('Enter phone and amount'); return; }
+  const u = getCurrentUser();
+  if(u.balance < amt) return alert('Insufficient funds');
+  u.balance -= amt;
+  addTx(u.phone, { id:idNow(), title:`Airtime for ${phone}`, amount:amt, time:now(), direction:'out', type:'airtime', icon:'fas fa-mobile-alt', typeColor:'#fde68a' });
+  updateUser(u);
+  document.getElementById('air_phone').value=''; document.getElementById('air_amount').value='';
+  showPopup('Airtime','?'+amt.toLocaleString()+' airtime bought for '+phone);
+  showPage('home'); refreshUI();
+}
+
+/* ---------- BETTING: improved ---------- */
+/* Populate outcomes when event changes */
+const betEvent = document.getElementById('bet_event'), betOutcome = document.getElementById('bet_outcome');
+function populateOutcomes(){
+  try{
+    const ev = JSON.parse(betEvent.value);
+    betOutcome.innerHTML = '';
+    ev.outcomes.forEach((o, i)=> {
+      const opt = document.createElement('option');
+      opt.value = i; opt.textContent = `${o.name} — odds ${o.odds}`;
+      betOutcome.appendChild(opt);
+    });
+  }catch(e){ betOutcome.innerHTML=''; }
+}
+betEvent.addEventListener('change', populateOutcomes);
+populateOutcomes();
+
+function weightedIndex(weights){
+  // weights: array of positive numbers
+  const sum = weights.reduce((s,x)=>s+x,0);
+  let r = Math.random()*sum;
+  for(let i=0;i<weights.length;i++){
+    r -= weights[i];
+    if(r <= 0) return i;
+  }
+  return weights.length-1;
+}
+
+function doBetPlace(){
+  if(!isLoggedIn()) return showPage('auth');
+  const ev = JSON.parse(betEvent.value);
+  const outcomeIndex = Number(betOutcome.value);
+  const stake = Number(document.getElementById('bet_amount').value||0);
+  if(isNaN(outcomeIndex) || stake<=0){ alert('Select outcome and stake'); return; }
+  const u = getCurrentUser();
+  if(u.balance < stake) return alert('Insufficient funds');
+  // Deduct stake immediately
+  u.balance -= stake;
+  updateUser(u);
+  // Determine winner probabilistically from implied probabilities (1/odds)
+  const implied = ev.outcomes.map(o => 1 / o.odds);
+  // Convert to weights by normalizing implied (so higher implied => more likely)
+  const norm = implied.map(x => x / implied.reduce((s,y)=>s+y,0));
+  const winnerIndex = weightedIndex(norm);
+  const chosen = ev.outcomes[outcomeIndex];
+  const winner = ev.outcomes[winnerIndex];
+  const stakeAmt = stake;
+  const tNow = now();
+  const betId = 'B' + idNow();
+  // Record stake tx
+  addTx(u.phone, { id:idNow(), title:`Bet placed: ${ev.name}`, amount:stakeAmt, time:tNow, direction:'out', type:'bet-stake', icon:'fas fa-dice', typeColor:'#fde68a', note: `${chosen.name} @ ${chosen.odds}`, receiptId:betId });
+  // Determine result and payout
+  if(outcomeIndex === winnerIndex){
+    const payout = Math.round(stakeAmt * chosen.odds); // payout = stake * odds
+    u.balance += payout;
+    updateUser(u);
+    addTx(u.phone, { id:idNow(), title:`Bet win: ${ev.name}`, amount:payout, time:now(), direction:'in', type:'bet-win', icon:'fas fa-award', typeColor:'#bbf7d0', note:`Won ${chosen.name} @ ${chosen.odds}`, receiptId:betId });
+    // store bet receipt
+    u.bets = u.bets||[]; u.bets.push({ id:betId, event:ev.name, chosen:chosen.name, odds:chosen.odds, stake:stakeAmt, result:'win', payout, time:tNow });
+    updateUser(u);
+    showPopup('Bet Won','You won ?'+payout.toLocaleString());
+  } else {
+    // lost
+    u.bets = u.bets||[]; u.bets.push({ id:betId, event:ev.name, chosen:chosen.name, odds:chosen.odds, stake:stakeAmt, result:'lost', payout:0, time:tNow, winner: winner.name });
+    updateUser(u);
+    showPopup('Bet Lost','You lost ?'+stakeAmt.toLocaleString());
+  }
+  // reset inputs
+  document.getElementById('bet_amount').value='';
+  showPage('home'); refreshUI();
+}
+
+/* show bet receipt modal - simple: find bet in user's bets and show */
+function showReceipt(bid){
+  const u = getCurrentUser();
+  if(!u) return;
+  const bet = (u.bets||[]).find(b=>b.id === bid);
+  if(!bet){ alert('Receipt not found'); return; }
+  let html = `<strong>Bet receipt</strong>\nEvent: ${bet.event}\nChoice: ${bet.chosen}\nOdds: ${bet.odds}\nStake: ?${Number(bet.stake).toLocaleString()}\nResult: ${bet.result.toUpperCase()}\nPayout: ?${Number(bet.payout||0).toLocaleString()}\nTime: ${bet.time}`;
+  alert(html);
+}
+
+/* ---------- LOANS: amortization & repayment ---------- */
+/* monthly payment formula */
+function monthlyPayment(principal, apr, months){
+  const r = (apr/100)/12; // monthly rate
+  if(r === 0) return principal / months;
+  const m = principal * r * Math.pow(1+r, months) / (Math.pow(1+r, months)-1);
+  return m;
+}
+
+function doLoan(){
+  if(!isLoggedIn()) return showPage('auth');
+  const principal = Number(document.getElementById('loan_amount').value||0);
+  const term = Number(document.getElementById('loan_term').value||1);
+  const apr = Number(document.getElementById('loan_apr').value||12);
+  if(!principal || principal <=0){ alert('Enter loan amount'); return; }
+  const u = getCurrentUser();
+  // create loan
+  const monthly = monthlyPayment(principal, apr, term);
+  const total = monthly * term;
+  const loanId = 'L' + idNow();
+  const loan = { id:loanId, principal, term, apr, monthly:Math.round(monthly), total:Math.round(total), outstanding: Math.round(total), created: now(), payments: [] };
+  u.loans = u.loans || []; u.loans.push(loan);
+  // credit principal to balance (demo)
+  u.balance += principal;
+  addTx(u.phone, { id:idNow(), title:'Loan credited', amount:principal, time:now(), direction:'in', type:'loan', icon:'fas fa-hand-holding-usd', typeColor:'#bbf7d0', note:`Loan ${loanId}` });
+  updateUser(u);
+  document.getElementById('loan_amount').value=''; document.getElementById('loan_term').value='1';
+  showPopup('Loan approved','?'+principal.toLocaleString()+' credited (Loan ID: '+loanId+')');
+  showPage('home'); refreshUI();
+}
+
+/* repay loan (simple) */
+function repayLoan(loanId){
+  if(!isLoggedIn()) return;
+  const u = getCurrentUser();
+  const loan = (u.loans||[]).find(l=>l.id===loanId);
+  if(!loan) return alert('Loan not found');
+  // prompt amount to repay
+  const amt = Number(prompt('Enter amount to repay (?)\nOutstanding: '+Number(loan.outstanding).toLocaleString()));
+  if(!amt || amt<=0) return;
+  if(u.balance < amt) return alert('Insufficient funds');
+  // apply repayment: reduce outstanding and create payment record
+  loan.outstanding = Math.max(0, Math.round(loan.outstanding - amt));
+  loan.payments = loan.payments || [];
+  loan.payments.push({ id:idNow(), amount:amt, date: now() });
+  // deduct user balance
+  u.balance -= amt;
+  addTx(u.phone, { id:idNow(), title:`Loan repayment ${loan.id}`, amount:amt, time:now(), direction:'out', type:'loan-repay', icon:'fas fa-hand-holding-usd', typeColor:'#fde68a' });
+  // if fully paid mark closed (outstanding 0)
+  if(loan.outstanding === 0) {
+    loan.closed = true;
+    showPopup('Loan repaid','Loan '+loan.id+' fully repaid');
+  } else {
+    showPopup('Payment applied','?'+amt.toLocaleString()+' repaid (outstanding ?'+loan.outstanding.toLocaleString()+')');
+  }
+  updateUser(u); refreshUI();
+}
+
+/* ---------- Charts ---------- */
+function drawCharts(){
+  if(!isLoggedIn()) return;
+  const u = getCurrentUser();
+  const tx = u.tx || [];
+  // pie: categories built from tx types
+  const cats = { Food:0, Shopping:0, Bills:0, Entertainment:0, Transport:0, Others:0 };
+  tx.forEach(t=>{
+    if(t.direction === 'out'){
+      if(t.type==='bill') cats.Bills += t.amount;
+      else if(t.type==='airtime') cats.Others += t.amount;
+      else if(t.type==='bet' || t.type==='bet-stake') cats.Entertainment += t.amount;
+      else if(t.type==='transfer' || t.type==='send') cats.Shopping += t.amount;
+      else cats.Others += t.amount;
+    }
+  });
+  const labels = Object.keys(cats), data = labels.map(l=>cats[l]);
+  if(pieChart) pieChart.destroy();
+  pieChart = new Chart(pieCanvas.getContext('2d'), {
+    type:'doughnut', data:{ labels, datasets:[{data, backgroundColor:['#ef4444','#f59e0b','#10b981','#8b5cf6','#3b82f6','#94a3b8']}] },
+    options:{plugins:{legend:{position:'bottom'}}}
+  });
+  // line: build cumulative balance series from tx in chronological order
+  const sorted = (tx||[]).slice().sort((a,b)=>a.id - b.id);
+  let initial = 0;
+  // reconstruct initial by subtracting net from current (reverse)
+  const net = sorted.reduce((s,t)=> t.direction==='in' ? s + t.amount : s - t.amount, 0);
+  initial = u.balance - net;
+  const labelsLine = ['Start']; const values = [initial];
+  let running = initial;
+  sorted.forEach((t,i)=>{
+    running += (t.direction==='in'? t.amount : -t.amount);
+    labelsLine.push((i+1).toString());
+    values.push(running);
+  });
+  if(lineChart) lineChart.destroy();
+  lineChart = new Chart(lineCanvas.getContext('2d'), {
+    type:'line', data:{ labels: labelsLine, datasets:[{label:'Balance', data:values, borderColor:'#3b82f6', backgroundColor:'rgba(59,130,246,0.12)', fill:true, tension:0.3}] },
+    options:{scales:{x:{grid:{display:false}}, y:{grid:{display:true}}}}
+  });
+}
+
+/* ---------- Receipt viewer (simple alert for demo) ---------- */
+function showReceipt(receiptId){
+  const u = getCurrentUser();
+  if(!u) return alert('Not found');
+  const bet = (u.bets||[]).find(b=>b.id===receiptId);
+  if(bet){
+    let s = `Receipt: ${bet.id}\nEvent: ${bet.event}\nChoice: ${bet.chosen}\nOdds: ${bet.odds}\nStake: ?${Number(bet.stake).toLocaleString()}\nResult: ${bet.result}\nPayout: ?${Number(bet.payout||0).toLocaleString()}\nTime: ${bet.time}`;
+    return alert(s);
+  }
+  alert('Receipt details not available');
+}
+
+/* ---------- Init UI ---------- */
+function boot(){
+  // default show home or auth
+  if(isLoggedIn()) showPage('home'); else showPage('auth');
+  refreshUI();
+}
+boot();
+
+</script>
+</body>
+</html>
